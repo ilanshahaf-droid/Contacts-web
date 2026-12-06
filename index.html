@@ -529,7 +529,20 @@ async function gClient(){
 }
 async function gConnect(){ const tc = await gClient(); if(!tc){ openSettings(); toast('צריך Client ID של Google'); return; } tc._silent = false; tc.requestAccessToken(); }
 async function gInitSilent(){ if(gOn() || !LS.getItem('gconn_ct')) return; const tc = await gClient(); if(tc){ tc._silent = true; tc.requestAccessToken({prompt:''}); } }
-async function gGet(url){ const r = await fetch(url, {headers:{Authorization:'Bearer ' + gTok}}); if(r.status === 401){ gTok = null; LS.removeItem('gtok_ct'); throw new Error('google'); } if(!r.ok) throw new Error('g' + r.status); return r.json(); }
+async function gGet(url){ const r = await fetch(url, {headers:{Authorization:'Bearer ' + gTok}}); if(r.status === 401){ gTok = null; LS.removeItem('gtok_ct'); throw new Error('google'); } if(!r.ok){ let msg = ''; try{ const j = await r.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; }catch(e){} const er = new Error('g' + r.status); er.detail = msg; throw er; } return r.json(); }
+
+/* explain why Gmail failed, with the one step that fixes it */
+function gmailFix(box, err){
+  const d = (err.detail || '').toLowerCase(); box.innerHTML = ''; const e = el('div','empty'); e.style.whiteSpace = 'normal';
+  if(/has not been used|is disabled|service_disabled|accessnotconfigured/.test(d)){
+    e.innerHTML = 'צריך להפעיל את Gmail API בפרויקט של Google (פעם אחת): לחץ על הכפתור, ובדף שנפתח לחץ <b>Enable</b>. אחר כך רענן כאן.<br><br>';
+    const a = el('a','btn pri','הפעל Gmail API ←'); a.href = 'https://console.cloud.google.com/apis/library/gmail.googleapis.com'; a.target = '_blank'; e.appendChild(a);
+  } else if(err.message === 'g403'){
+    e.innerHTML = 'החיבור ל-Google לא כולל הרשאה לקרוא מיילים. לחץ "חבר מחדש" ובחלון של Google סמן את התיבה של Gmail.<br><br>';
+    const b = el('button','btn pri','חבר מחדש'); b.onclick = async () => { const tc = await gClient(); if(tc){ tc._silent = false; tc.requestAccessToken({prompt:'consent'}); } }; e.appendChild(b);
+  } else e.textContent = 'לא הצלחתי לקרוא את Gmail' + (err.detail ? ' (' + err.detail + ')' : '');
+  box.appendChild(e);
+}
 function gNeeded(box, what){
   box.innerHTML = ''; const d = el('div','empty');
   d.innerHTML = `כדי לראות ${what} צריך לחבר את Google (Gmail + יומן) פעם אחת<br><br>`;
@@ -580,7 +593,7 @@ async function loadMails(c, box){
       a.href = 'https://mail.google.com/mail/u/0/#all/' + m.threadId; a.target = '_blank'; box.appendChild(a);
     });
     const more = el('a','mail', '<span style="color:var(--accent)">כל המיילים ב-Gmail ←</span>'); more.href = 'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent(q); more.target = '_blank'; box.appendChild(more);
-  }catch(err){ if(err.message === 'google') gNeeded(box, 'מיילים'); else box.innerHTML = '<div class="empty">לא הצלחתי לקרוא את Gmail (אולי צריך להוסיף את הרשאת Gmail — ראה הגדרות)</div>'; }
+  }catch(err){ if(err.message === 'google') gNeeded(box, 'מיילים'); else gmailFix(box, err); }
 }
 
 // ------------------------------------------------------------------ settings
