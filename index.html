@@ -340,7 +340,7 @@ function recentList(){
     const c = byNorm.get(norm(k.number));
     const r = el('div','row' + (cur && ((c && cur.lookup === c.lookup) || (!c && cur.number === k.number)) ? ' sel' : ''));
     r.innerHTML = avatar(c?.name || '', c?.lookup || norm(k.number), 40) + `<div class="grow"><div class="nm ${MISSED.includes(k.type) ? 'red' : ''}">${esc(nameOf(k))}</div>
-      <div class="mt">${typeIcon(k.type)} ${hm(k.at)}${k.label ? ' · ' + esc(k.label) : ''}${k.duration ? ' · ' + dur(k.duration) : ''}${k.rec ? ' · 🎙️' : ''}</div>
+      <div class="mt">${typeIcon(k.type)} ${hm(k.at)}${k.label ? ' · ' + (/^וואטסאפ/.test(k.label) ? '<span style="color:#1FA463;font-weight:600">🟢 ' + esc(k.label) + '</span>' : esc(k.label)) : ''}${k.duration ? ' · ' + dur(k.duration) : ''}${k.rec ? ' · 🎙️' : ''}</div>
       ${k.note ? `<div class="mt">📝 ${esc(k.note.split('\n')[0])}</div>` : ''}</div>`;
     r.onclick = () => c ? openContact(c.lookup) : openNumber(k.number);
     card.appendChild(r);
@@ -489,7 +489,7 @@ function renderDetail(){
     if(d !== lastDay){ lastDay = d; hc.appendChild(el('div','sec', esc(d))); }
     const r = el('div','row'); r.style.alignItems = 'flex-start';
     r.innerHTML = `<div class="grow"><div style="font-size:18px">${hm(k.at)}</div>
-      <div class="mt" style="color:${MISSED.includes(k.type) ? 'var(--red)' : k.type === 2 ? 'var(--green)' : 'var(--sub)'}">${typeIcon(k.type)} ${typeText(k.type)}${k.label ? ' · ' + esc(k.label) : ''}${k.duration ? ' · ' + dur(k.duration) : ''}${k.rec ? ' · 🎙️ מוקלטת' : ''}</div>
+      <div class="mt" style="color:${MISSED.includes(k.type) ? 'var(--red)' : k.type === 2 ? 'var(--green)' : 'var(--sub)'}">${typeIcon(k.type)} ${typeText(k.type)}${k.label ? ' · ' + (/^וואטסאפ/.test(k.label) ? '<span style="color:#1FA463;font-weight:600">🟢 ' + esc(k.label) + '</span>' : esc(k.label)) : ''}${k.duration ? ' · ' + dur(k.duration) : ''}${k.rec ? ' · 🎙️ מוקלטת' : ''}</div>
       ${k.note ? `<div style="white-space:pre-wrap;margin-top:4px;font-size:14px">📝 ${esc(k.note)}</div>` : ''}</div>`;
     const eb = el('button','btn sm', k.note ? 'עריכה' : '+ סיכום');
     eb.onclick = () => editCallNote(k); r.appendChild(eb);
