@@ -7,11 +7,35 @@
 <meta name="theme-color" content="#3D63FF">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+/* display settings — the same ones as "סדר יום" web (same browser storage), applied before first paint */
+var UI_FONTS={"":"","assistant":"Assistant","heebo":"Heebo","rubik":"Rubik","varela":"Varela Round","alef":"Alef","frank":"Frank Ruhl Libre","arial":"Arial","georgia":"Georgia"};
+var UI_ACC={indigo:["#4f46e5","#9ea0ff"],teal:["#00796b","#4dd0c0"],green:["#2e7d32","#7fd584"],rose:["#c2185b","#ff8ab4"],orange:["#e65100","#ffa866"],blue:["#1565c0","#7db5f5"],black:["#111827","#e5e7eb"],gray:["#6b7280","#9ca3af"]};
+function uiGet(){try{return JSON.parse(localStorage.getItem('ui')||'{}')||{}}catch(e){return {}}}
+function uiDark(u){u=u||uiGet();return u.mode==='dark'||(u.mode!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)}
+function uiApply(){var u=uiGet(),r=document.documentElement;
+  if(u.mode==='light'||u.mode==='dark')r.setAttribute('data-mode',u.mode);else r.removeAttribute('data-mode');
+  var a=UI_ACC[u.accent];if(a)r.style.setProperty('--accent',a[uiDark(u)?1:0]);else r.style.removeProperty('--accent');
+  var f=UI_FONTS[u.font||''];
+  if(f&&!/^(Arial|Georgia)$/.test(f)&&!document.getElementById('uiFont'+u.font)){var l=document.createElement('link');l.id='uiFont'+u.font;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;600;700&display=swap';document.head.appendChild(l)}
+  r.style.setProperty('--font',f?'"'+f+'",system-ui,sans-serif':'system-ui,-apple-system,"Segoe UI",Arial,sans-serif');
+  r.style.setProperty('--z',u.zoom||1);
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=a?a[0]:'#3D63FF';}
+uiApply();
+</script>
 <style>
 :root{--bg:#F2F3F7;--card:#fff;--text:#111318;--sub:#6B7280;--line:#EDEEF2;--accent:#3D63FF;--accent2:#DCE3FF;--red:#E5483E;--green:#1FA463;--amber:#B87306;--chip:#F2F3F7}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#17181C;--text:#F3F4F6;--sub:#9CA3AF;--line:#26272D;--accent:#7C95FF;--accent2:#25305E;--chip:#26272D}}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#000;--card:#17181C;--text:#F3F4F6;--sub:#9CA3AF;--line:#26272D;--accent:#7C95FF;--accent2:#25305E;--chip:#26272D}}
+:root[data-mode=dark]{--bg:#000;--card:#17181C;--text:#F3F4F6;--sub:#9CA3AF;--line:#26272D;--accent:#7C95FF;--accent2:#25305E;--chip:#26272D}
+#app,.modal .card,.menu{zoom:var(--z,1)}
+#app{width:calc(100% / var(--z,1))}
+.row.sel{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);margin:3px;cursor:pointer}.sw.on{border:3px solid var(--text)}
+.uirow{font-weight:600;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .chip{background:var(--bg)}.chips .chip.on{background:var(--accent);color:#fff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:15px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font,system-ui,-apple-system,"Segoe UI",Arial,sans-serif);font-size:15px}
 button{font-family:inherit;font-size:inherit;cursor:pointer}
 a{color:var(--accent);text-decoration:none}
 .hide{display:none!important}
@@ -93,7 +117,9 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
     <h1>אנשי הקשר שלי</h1>
     <span class="sync" id="syncInfo"></span>
     <input class="search" id="q" placeholder="חיפוש שם, מספר, מייל, תגית או הערה" oninput="render()">
+    <a class="btn" href="https://ilanshahaf-droid.github.io/Reminders-web/" title="מעבר לגרסת הווב של סדר יום">📅 סדר יום</a>
     <button class="iconbtn" title="רענון" onclick="load(true)">⟳</button>
+    <button class="iconbtn" title="תצוגה: גופן, גודל, צבעים" onclick="uiOpen()">Aa</button>
     <button class="iconbtn" title="הגדרות" onclick="openSettings()">⚙</button>
   </header>
   <div class="tabs" id="tabs"></div>
@@ -563,6 +589,33 @@ function openSettings(){
   card.querySelector('#gdBtn').onclick = () => { gTok = null; LS.removeItem('gtok_ct'); LS.removeItem('gconn_ct'); m.remove(); render(); };
   card.querySelector('#closeS').onclick = () => m.remove();
   m.onclick = e => { if(e.target === m) m.remove(); };
+}
+
+// ------------------------------------------------------------------ display settings window
+function uiSet(o){ const u = uiGet(); Object.assign(u, o); LS.setItem('ui', JSON.stringify(u)); uiApply(); uiRender(); }
+function uiOpen(){
+  const m = el('div','modal'); m.id = 'uiModal'; const card = el('div','card');
+  card.innerHTML = `<h2 style="margin-top:0">תצוגה</h2>
+    <div class="mt" style="white-space:normal">אותן הגדרות כמו בגרסת הווב של סדר יום — שינוי כאן משנה גם שם.</div>
+    <div class="uirow">גופן</div><div class="chips" id="uiFonts"></div>
+    <div class="uirow">גודל טקסט</div>
+    <div style="display:flex;align-items:center;gap:10px"><button class="btn" onclick="uiZoom(-0.1)">−</button><span id="uiZ" style="min-width:48px;text-align:center"></span><button class="btn" onclick="uiZoom(0.1)">+</button><button class="btn" onclick="uiSet({zoom:1})">איפוס</button></div>
+    <div class="uirow">מצב תצוגה</div><div class="chips" id="uiModes"></div>
+    <div class="uirow">צבע ראשי</div><div class="chips" id="uiAcc"></div>
+    <div class="acts"><button class="btn pri" onclick="document.getElementById('uiModal').remove()">סגור</button><button class="btn" onclick="localStorage.removeItem('ui');uiApply();uiRender()">איפוס הכול</button></div>`;
+  m.appendChild(card); m.onclick = e => { if(e.target === m) m.remove(); }; document.body.appendChild(m); uiRender();
+}
+function uiZoom(d){ const z = Math.round(((uiGet().zoom || 1) + d) * 10) / 10; uiSet({zoom: Math.min(1.6, Math.max(.7, z))}); }
+function uiRender(){
+  if(!$('uiFonts')) return;
+  const u = uiGet();
+  const h = (id, items, cur, fn) => { const d = $(id); d.innerHTML = ''; items.forEach(it => { const b = el('button','chip' + (it[0] === cur ? ' on' : ''), esc(it[1])); if(it[2]) b.style.fontFamily = it[2]; b.onclick = () => fn(it[0]); d.appendChild(b); }); };
+  h('uiFonts', [["","ברירת מחדל"],["assistant","Assistant","Assistant"],["heebo","Heebo","Heebo"],["rubik","Rubik","Rubik"],["varela","Varela Round",'"Varela Round"'],["alef","Alef","Alef"],["frank","Frank Ruhl (סריף)",'"Frank Ruhl Libre"'],["arial","Arial","Arial"],["georgia","Georgia","Georgia"]], u.font || '', v => uiSet({font:v}));
+  h('uiModes', [["","לפי המכשיר"],["light","בהיר"],["dark","כהה"]], u.mode || '', v => uiSet({mode:v}));
+  const d = $('uiAcc'); d.innerHTML = '';
+  [["","#3D63FF","ברירת מחדל"]].concat(Object.keys(UI_ACC).map(k => [k, UI_ACC[k][uiDark(u) ? 1 : 0], k])).forEach(it => {
+    const b = el('button','sw' + ((u.accent || '') === it[0] ? ' on' : '')); b.style.background = it[1]; b.title = it[2]; b.onclick = () => uiSet({accent:it[0]}); d.appendChild(b); });
+  $('uiZ').textContent = Math.round((u.zoom || 1) * 100) + '%';
 }
 
 start();

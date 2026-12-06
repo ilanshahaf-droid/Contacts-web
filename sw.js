@@ -1,5 +1,5 @@
 // network first; the cached copy only when offline
-const C = 'contacts-web-v1';
+const C = 'contacts-web-v2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'icon.svg', 'manifest.webmanifest']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
