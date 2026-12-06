@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>אנשי הקשר שלי</title>
-<meta name="theme-color" content="#3D63FF">
+<meta name="theme-color" content="#4f46e5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <script>
@@ -20,13 +20,15 @@ function uiApply(){var u=uiGet(),r=document.documentElement;
   if(f&&!/^(Arial|Georgia)$/.test(f)&&!document.getElementById('uiFont'+u.font)){var l=document.createElement('link');l.id='uiFont'+u.font;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;600;700&display=swap';document.head.appendChild(l)}
   r.style.setProperty('--font',f?'"'+f+'",system-ui,sans-serif':'system-ui,-apple-system,"Segoe UI",Arial,sans-serif');
   r.style.setProperty('--z',u.zoom||1);
-  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=a?a[0]:'#3D63FF';}
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content=a?a[0]:'#4f46e5';}
 uiApply();
+if(window.self!==window.top)document.documentElement.classList.add('embed');
+window.addEventListener('storage',function(e){if(e.key==='ui'){uiApply();if(window.uiRender&&document.getElementById('uiModal'))try{uiRender()}catch(x){}}});
 </script>
 <style>
-:root{--bg:#F2F3F7;--card:#fff;--text:#111318;--sub:#6B7280;--line:#EDEEF2;--accent:#3D63FF;--accent2:#DCE3FF;--red:#E5483E;--green:#1FA463;--amber:#B87306;--chip:#F2F3F7}
-@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#000;--card:#17181C;--text:#F3F4F6;--sub:#9CA3AF;--line:#26272D;--accent:#7C95FF;--accent2:#25305E;--chip:#26272D}}
-:root[data-mode=dark]{--bg:#000;--card:#17181C;--text:#F3F4F6;--sub:#9CA3AF;--line:#26272D;--accent:#7C95FF;--accent2:#25305E;--chip:#26272D}
+:root{--bg:#efeefa;--bg1:#f8f8fd;--bg2:#ebe9fa;--card:#fdfdff;--text:#14161f;--sub:#626880;--line:#e4e4ee;--accent:#4f46e5;--accent2:#e2e0fb;--red:#E5483E;--green:#1FA463;--amber:#B87306;--chip:#efeefa}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#0e1015;--bg1:#0e1015;--bg2:#15142a;--card:#1a1d26;--text:#e8eaf2;--sub:#9aa0b8;--line:#2f3345;--accent:#9ea0ff;--accent2:#2a2a55;--chip:#262a36}}
+:root[data-mode=dark]{--bg:#0e1015;--bg1:#0e1015;--bg2:#15142a;--card:#1a1d26;--text:#e8eaf2;--sub:#9aa0b8;--line:#2f3345;--accent:#9ea0ff;--accent2:#2a2a55;--chip:#262a36}
 #app,.modal .card,.menu{zoom:var(--z,1)}
 #app{width:calc(100% / var(--z,1))}
 .row.sel{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
@@ -35,14 +37,15 @@ uiApply();
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips .chip{background:var(--bg)}.chips .chip.on{background:var(--accent);color:#fff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font,system-ui,-apple-system,"Segoe UI",Arial,sans-serif);font-size:15px}
+body{margin:0;background:linear-gradient(var(--bg1),var(--bg2)) fixed;color:var(--text);font-family:var(--font,system-ui,-apple-system,"Segoe UI",Arial,sans-serif);font-size:15px}
 button{font-family:inherit;font-size:inherit;cursor:pointer}
 a{color:var(--accent);text-decoration:none}
 .hide{display:none!important}
+.embed body{background:transparent}.embed .appbar{display:none}
 .appbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px 0}
 .appbar a{background:var(--card);color:var(--text);border-radius:22px;padding:9px 18px;font-size:17px;font-weight:500;text-decoration:none}
 .appbar a.on{background:var(--accent);color:#fff;font-weight:600}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 20px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg1) 85%,transparent);backdrop-filter:blur(10px);padding:14px 20px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{margin:0;font-size:26px;flex:none}
 .sync{color:var(--sub);font-size:13px}
 .search{flex:1;min-width:220px;max-width:520px;background:var(--card);border:0;border-radius:24px;padding:11px 18px;font-size:15px;color:var(--text);outline:none}
@@ -261,8 +264,13 @@ async function start(){
 }
 
 // ------------------------------------------------------------------ list side
+/* "טופל" survives a refresh: kept until the phone has synced after it was pressed */
+function hlLoad(){ try{ return JSON.parse(localStorage.getItem('ct_handled') || '{}') || {}; }catch(e){ return {}; } }
+const handledLocal = { m: hlLoad(),
+  has(n){ const t = this.m[n]; if(!t) return false; const synced = Date.parse(meta.synced || 0) || 0; if(synced > t + 5000 || Date.now() - t > 3 * 864e5){ delete this.m[n]; this.save(); return false; } return true; },
+  add(n){ this.m[n] = Date.now(); this.save(); },
+  save(){ try{ localStorage.setItem('ct_handled', JSON.stringify(this.m)); }catch(e){} } };
 function pending(){ return (meta.pending || []).filter(p => !handledLocal.has(p.norm)); }
-const handledLocal = new Set();
 function renderTabs(){
   const t = $('tabs'); t.innerHTML = '';
   const n = pending().length;
@@ -623,7 +631,7 @@ function uiRender(){
   h('uiFonts', [["","ברירת מחדל"],["assistant","Assistant","Assistant"],["heebo","Heebo","Heebo"],["rubik","Rubik","Rubik"],["varela","Varela Round",'"Varela Round"'],["alef","Alef","Alef"],["frank","Frank Ruhl (סריף)",'"Frank Ruhl Libre"'],["arial","Arial","Arial"],["georgia","Georgia","Georgia"]], u.font || '', v => uiSet({font:v}));
   h('uiModes', [["","לפי המכשיר"],["light","בהיר"],["dark","כהה"]], u.mode || '', v => uiSet({mode:v}));
   const d = $('uiAcc'); d.innerHTML = '';
-  [["","#3D63FF","ברירת מחדל"]].concat(Object.keys(UI_ACC).map(k => [k, UI_ACC[k][uiDark(u) ? 1 : 0], k])).forEach(it => {
+  [["","#4f46e5","ברירת מחדל"]].concat(Object.keys(UI_ACC).map(k => [k, UI_ACC[k][uiDark(u) ? 1 : 0], k])).forEach(it => {
     const b = el('button','sw' + ((u.accent || '') === it[0] ? ' on' : '')); b.style.background = it[1]; b.title = it[2]; b.onclick = () => uiSet({accent:it[0]}); d.appendChild(b); });
   $('uiZ').textContent = Math.round((u.zoom || 1) * 100) + '%';
 }
