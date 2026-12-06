@@ -39,6 +39,9 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font,syst
 button{font-family:inherit;font-size:inherit;cursor:pointer}
 a{color:var(--accent);text-decoration:none}
 .hide{display:none!important}
+.appbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px 0}
+.appbar a{background:var(--card);color:var(--text);border-radius:22px;padding:9px 18px;font-size:17px;font-weight:500;text-decoration:none}
+.appbar a.on{background:var(--accent);color:#fff;font-weight:600}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 20px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{margin:0;font-size:26px;flex:none}
 .sync{color:var(--sub);font-size:13px}
@@ -113,11 +116,18 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
 </div>
 
 <div id="app" class="hide">
+  <!-- one bar for both sites: סדר יום (diary, reminders, notes, docs) and אנשי הקשר שלי -->
+  <nav class="appbar">
+    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=diary">יומן</a>
+    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=rem">תזכורות</a>
+    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=notes">פתקים</a>
+    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=docs">מסמכים</a>
+    <a class="on">👤 אנשי קשר</a>
+  </nav>
   <header>
     <h1>אנשי הקשר שלי</h1>
     <span class="sync" id="syncInfo"></span>
     <input class="search" id="q" placeholder="חיפוש שם, מספר, מייל, תגית או הערה" oninput="render()">
-    <a class="btn" href="https://ilanshahaf-droid.github.io/Reminders-web/" title="מעבר לגרסת הווב של סדר יום">📅 סדר יום</a>
     <button class="iconbtn" title="רענון" onclick="load(true)">⟳</button>
     <button class="iconbtn" title="תצוגה: גופן, גודל, צבעים" onclick="uiOpen()">Aa</button>
     <button class="iconbtn" title="הגדרות" onclick="openSettings()">⚙</button>
