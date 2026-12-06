@@ -195,8 +195,10 @@ function mentions(c, text){
   if(name.length >= 3) keys.push(name);
   if((c.nickname||'').length >= 2) keys.push(c.nickname);
   if(first.length >= 3 && firstCount.get(first) === 1) keys.push(first);
-  return keys.some(k => new RegExp('(^|[^\\p{L}])[והלבמש]?' + k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '($|[^\\p{L}])', 'u').test(text));
+  // "אמא של סהר" is someone else's mother: a family word followed by "של" (not "שלי") isn't this contact
+  return keys.some(k => new RegExp('(^|[^\\p{L}])[והלבמש]?' + k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + (FAMILY_WORDS.has(k) ? '(?!\\s+של(?:$|[^\\p{L}]))' : '') + '($|[^\\p{L}])', 'u').test(text));
 }
+const FAMILY_WORDS = new Set(['אמא','אבא','סבא','סבתא','אמי','אבי','אח','אחות','אחי','אחותי','דוד','דודה','בן','בת','הבן','הבת','אשתי','בעלי','גיס','גיסה','חמי','חמותי','הורים','ההורים','סבים','נכד','נכדה','בן דוד','בת דודה']);
 function bdayNext(s){
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s) || /^-{1,2}(\d{1,2})-(\d{1,2})/.exec(s); if(!m) return null;
   const y = m.length === 4 ? +m[1] : null, mo = +(m.length === 4 ? m[2] : m[1]), d = +(m.length === 4 ? m[3] : m[2]);
