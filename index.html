@@ -41,7 +41,9 @@ body{margin:0;background:linear-gradient(var(--bg1),var(--bg2)) fixed;color:var(
 button{font-family:inherit;font-size:inherit;cursor:pointer}
 a{color:var(--accent);text-decoration:none}
 .hide{display:none!important}
-.embed body{background:transparent}.embed .appbar{display:none}
+.embed body{background:transparent}
+#app.away>:not(.appbar){display:none!important}
+#rwFrame{display:block;width:100%;border:0;background:transparent}.embed .appbar{display:none}
 .appbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px 0}
 .appbar a{background:var(--card);color:var(--text);border-radius:22px;padding:9px 18px;font-size:17px;font-weight:500;text-decoration:none}
 .appbar a.on{background:var(--accent);color:#fff;font-weight:600}
@@ -121,11 +123,11 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
 <div id="app" class="hide">
   <!-- one bar for both sites: סדר יום (diary, reminders, notes, docs) and אנשי הקשר שלי -->
   <nav class="appbar">
-    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=diary">יומן</a>
-    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=rem">תזכורות</a>
-    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=notes">פתקים</a>
-    <a href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=docs">מסמכים</a>
-    <a class="on">👤 אנשי קשר</a>
+    <a data-t="diary" href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=diary" onclick="return goRw('diary')">יומן</a>
+    <a data-t="rem" href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=rem" onclick="return goRw('rem')">תזכורות</a>
+    <a data-t="notes" href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=notes" onclick="return goRw('notes')">פתקים</a>
+    <a data-t="docs" href="https://ilanshahaf-droid.github.io/Reminders-web/?tab=docs" onclick="return goRw('docs')">מסמכים</a>
+    <a data-t="ct" class="on" href="#" onclick="return goCt()">👤 אנשי קשר</a>
   </nav>
   <header>
     <h1>אנשי הקשר שלי</h1>
@@ -638,6 +640,22 @@ function uiRender(){
 
 start();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<div id="rwView" class="hide"></div>
+<script>
+/* the סדר יום tabs open here, inside this window (same site: same login and display settings) */
+const RW = 'https://ilanshahaf-droid.github.io/Reminders-web/';
+function navMark(t){ document.querySelectorAll('.appbar a').forEach(a => a.classList.toggle('on', a.dataset.t === t)); }
+function rwFit(){ const f = document.getElementById('rwFrame'); if(f && !document.getElementById('rwView').classList.contains('hide')) f.style.height = Math.max(400, innerHeight - f.getBoundingClientRect().top - 4) + 'px'; }
+function goRw(t){
+  document.getElementById('app').classList.add('away'); navMark(t);
+  const v = document.getElementById('rwView'); v.classList.remove('hide');
+  let f = document.getElementById('rwFrame');
+  if(!f){ f = document.createElement('iframe'); f.id = 'rwFrame'; f.title = 'סדר יום'; f.src = RW + '?tab=' + t; v.appendChild(f); addEventListener('resize', rwFit); }
+  else { try{ f.contentWindow.setTab(t); }catch(e){ f.src = RW + '?tab=' + t; } }
+  requestAnimationFrame(rwFit); return false;
+}
+function goCt(){ document.getElementById('app').classList.remove('away'); document.getElementById('rwView').classList.add('hide'); navMark('ct'); return false; }
 </script>
 </body>
 </html>
