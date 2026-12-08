@@ -151,7 +151,7 @@ const $ = id => document.getElementById(id);
 let cfg = JSON.parse(LS.getItem('cfg') || '{}');
 let sess = JSON.parse(LS.getItem('sess') || 'null');
 let contacts = [], calls = [], meta = {}, tasks = [], byNorm = new Map(), byLookup = new Map(), firstCount = new Map();
-let tab = LS.getItem('ct_tab') || 'return', tagFilter = null, recentFilter = 'all', cur = null;   // cur = {lookup} or {number}
+let tab = LS.getItem('ct_tab') || 'all', tagFilter = null, recentFilter = 'all', cur = null;   // cur = {lookup} or {number}
 const SITE_REMINDERS = 'https://ilanshahaf-droid.github.io/Reminders-web/';
 
 // ------------------------------------------------------------------ helpers
@@ -282,7 +282,7 @@ function pending(){ return (meta.pending || []).filter(p => !handledLocal.has(p.
 function renderTabs(){
   const t = $('tabs'); t.innerHTML = '';
   const n = pending().length;
-  [['return','להחזיר' + (n ? `<span class="badge">${n}</span>` : '')],['recent','אחרונות'],['all','אנשי קשר'],['fav','מועדפים']].forEach(([k,l]) => {
+  [['all','אנשי קשר'],['fav','מועדפים'],['recent','אחרונות'],['return','להחזיר' + (n ? `<span class="badge">${n}</span>` : '')]].forEach(([k,l]) => {
     const b = el('button','chip' + (tab === k ? ' on' : ''), l); b.onclick = () => { tab = k; LS.setItem('ct_tab', k); render(); }; t.appendChild(b);
   });
 }
