@@ -92,6 +92,7 @@ textarea{width:100%;border:0;background:transparent;color:var(--text);font-famil
 .tags{display:flex;gap:6px;flex-wrap:wrap;padding:12px}
 .menu{position:absolute;background:var(--card);border-radius:14px;box-shadow:0 8px 30px #0003;padding:6px 0;z-index:20;min-width:240px}
 .menu div{padding:10px 16px;cursor:pointer}.menu div:hover{background:var(--chip)}
+.inp{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;margin:4px 0 8px}
 .modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
 .modal .card{width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px}
 input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:12px;padding:10px 12px;font-size:15px;margin:6px 0}
@@ -235,6 +236,11 @@ async function api(path, opt = {}, retry = true){
   return r;
 }
 async function getJson(path){ const r = await api(path); if(r.status === 401){ start(); throw new Error('auth'); } if(!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0,120)); return r.json(); }
+function reindex(){
+  byNorm = new Map(); byLookup = new Map(); firstCount = new Map();
+  contacts.forEach(ct => { byLookup.set(ct.lookup, ct); (ct.phones||[]).forEach(p => { const n = norm(p.n); if(n && !byNorm.has(n)) byNorm.set(n, ct); });
+    const f = (ct.name||'').trim().split(/\s+/)[0]; if(f) firstCount.set(f, (firstCount.get(f)||0) + 1); });
+}
 async function act(kind, payload){
   const r = await api('/rest/v1/ct_actions', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify([{kind, payload}])});
   if(!r.ok) toast('השמירה נכשלה');
@@ -248,9 +254,7 @@ async function load(force){
   try{
     const [c, k, m] = await Promise.all([getJson('/rest/v1/ct_contacts?select=*'), getJson('/rest/v1/ct_calls?select=*&order=at.desc&limit=3000'), getJson('/rest/v1/ct_meta?select=key,value')]);
     contacts = c.sort((a,b) => a.name.localeCompare(b.name, 'he')); calls = k; meta = {}; m.forEach(r => meta[r.key] = r.value);
-    byNorm = new Map(); byLookup = new Map(); firstCount = new Map();
-    contacts.forEach(ct => { byLookup.set(ct.lookup, ct); (ct.phones||[]).forEach(p => { const n = norm(p.n); if(n && !byNorm.has(n)) byNorm.set(n, ct); });
-      const f = (ct.name||'').trim().split(/\s+/)[0]; if(f) firstCount.set(f, (firstCount.get(f)||0) + 1); });
+    reindex();
     try{ tasks = await getJson('/rest/v1/rem_tasks?select=id,title,notes,trigger_at,done,deleted&done=eq.false&deleted=eq.false'); }catch(e){ tasks = []; }
     $('syncInfo').textContent = meta.synced ? 'עודכן מהטלפון ' + ago(meta.synced) : 'עוד לא הגיע מידע מהטלפון';
     if(force) toast('עודכן');
@@ -406,6 +410,57 @@ function showMenu(anchor, items){
   setTimeout(() => document.addEventListener('click', function h(e){ if(!m.contains(e.target)){ m.remove(); document.removeEventListener('click', h); } }), 0);
 }
 
+
+/* ---------- edit / delete a contact: shown here at once, written to the phone's contacts on its next sync ---------- */
+function editContact(c){
+  const m = el('div','modal'); const card = el('div','card'); m.appendChild(card);
+  const labelsP = [...new Set(contacts.flatMap(x => (x.phones||[]).map(p => p.l)).filter(Boolean))];
+  const labelsE = [...new Set(contacts.flatMap(x => (x.emails||[]).map(e => e.l)).filter(Boolean))];
+  card.innerHTML = `<h3 style="margin:0 0 12px">עריכת איש קשר</h3>
+    <datalist id="dlP">${labelsP.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
+    <datalist id="dlE">${labelsE.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
+    <label class="mt">שם</label><input id="eName" class="inp" value="${esc(c.name || '')}">
+    <label class="mt">כינוי (למשל "אמא" — כדי שג'מיני יבין)</label><input id="eNick" class="inp" value="${esc(c.nickname || '')}">
+    <label class="mt">טלפונים</label><div id="ePh"></div><button class="btn sm" id="ePhAdd">+ מספר</button>
+    <label class="mt" style="display:block;margin-top:10px">מיילים</label><div id="eEm"></div><button class="btn sm" id="eEmAdd">+ מייל</button>
+    <label class="mt" style="display:block;margin-top:10px">יום הולדת</label><input id="eBd" class="inp ltr" placeholder="1980-05-14" value="${esc(c.birthday || '')}">
+    <div class="mt" style="margin-top:12px">השינוי יופיע כאן מיד, ויישמר באנשי הקשר בטלפון בסנכרון הבא שלו.</div>
+    <div class="acts" style="margin-top:14px"><button class="btn pri" id="eSave">שמור</button><button class="btn" id="eCancel">ביטול</button></div>`;
+  const line = (box, v, l, dl, ph) => { const r = el('div',''); r.style.cssText = 'display:flex;gap:6px;margin-bottom:6px';
+    r.innerHTML = `<input class="inp ltr v" style="flex:2" placeholder="${ph}" value="${esc(v)}"><input class="inp l" style="flex:1" list="${dl}" placeholder="סוג" value="${esc(l)}"><button class="btn sm" title="הסר">✕</button>`;
+    r.querySelector('button').onclick = () => r.remove(); box.appendChild(r); };
+  const P = card.querySelector('#ePh'), E = card.querySelector('#eEm');
+  (c.phones||[]).forEach(p => line(P, p.n, p.l||'', 'dlP', '050-0000000')); if(!(c.phones||[]).length) line(P, '', '', 'dlP', '050-0000000');
+  (c.emails||[]).forEach(e => line(E, e.a, e.l||'', 'dlE', 'name@mail.com'));
+  card.querySelector('#ePhAdd').onclick = () => line(P, '', labelsP[0] || '', 'dlP', '050-0000000');
+  card.querySelector('#eEmAdd').onclick = () => line(E, '', '', 'dlE', 'name@mail.com');
+  card.querySelector('#eCancel').onclick = () => m.remove();
+  m.onclick = e => { if(e.target === m) m.remove(); };
+  card.querySelector('#eSave').onclick = async () => {
+    const rows = box => [...box.children].map(r => ({v: r.querySelector('.v').value.trim(), l: r.querySelector('.l').value.trim()})).filter(x => x.v);
+    const name = card.querySelector('#eName').value.trim();
+    if(!name){ alert('צריך שם'); return; }
+    const payload = { lookup: c.lookup, name, nickname: card.querySelector('#eNick').value.trim(),
+      phones: rows(P).map(x => ({n: x.v, l: x.l})), emails: rows(E).map(x => ({a: x.v, l: x.l})), birthday: card.querySelector('#eBd').value.trim() };
+    const btn = card.querySelector('#eSave'); btn.disabled = true; btn.textContent = 'שומר...';
+    try{
+      await act('edit', payload);
+      const row = {name: payload.name, nickname: payload.nickname, phones: payload.phones, emails: payload.emails, birthday: payload.birthday};
+      await patch('ct_contacts', 'lookup=eq.' + encodeURIComponent(c.lookup), row);
+      Object.assign(c, row); contacts.sort((a,b) => a.name.localeCompare(b.name, 'he')); reindex(); m.remove(); render();
+    }catch(e){ btn.disabled = false; btn.textContent = 'שמור'; alert('השמירה נכשלה: ' + e.message); }
+  };
+  document.body.appendChild(m); card.querySelector('#eName').focus();
+}
+async function deleteContact(c){
+  if(!confirm(`למחוק את "${c.name}" מאנשי הקשר בטלפון?\nהמחיקה תתבצע בסנכרון הבא של הטלפון, ואי אפשר לבטל אותה מכאן.`)) return;
+  try{
+    await act('delete', {lookup: c.lookup});
+    await api('/rest/v1/ct_contacts?lookup=eq.' + encodeURIComponent(c.lookup), {method:'DELETE', headers:{Prefer:'return=minimal'}});
+    contacts = contacts.filter(x => x !== c); reindex(); closeDetail(); render();
+  }catch(e){ alert('המחיקה נכשלה: ' + e.message); }
+}
+
 function renderDetail(){
   const D = $('detail'); D.innerHTML = '';
   if(!cur){ D.appendChild(el('div','card empty','בחר איש קשר או שיחה כדי לראות את כל המידע')); return; }
@@ -432,6 +487,12 @@ function renderDetail(){
   }
   (c?.emails || []).slice(0,1).forEach(e => { const m = el('button','btn ml','✉️ מייל'); m.onclick = () => mailTo(e.a); acts.appendChild(m); });
   head.appendChild(acts);
+  if(c){
+    const ed = el('div','acts'); ed.style.marginTop = '8px';
+    const eb = el('button','btn','✏️ עריכה'); eb.onclick = () => editContact(c);
+    const db = el('button','btn','🗑 מחיקה'); db.style.color = 'var(--red,#E5483E)'; db.onclick = () => deleteContact(c);
+    ed.append(eb, db); head.appendChild(ed);
+  }
   D.appendChild(head);
 
   const sec = (title, node, extra) => { const s = el('div','dsec'); const h = el('h3', '', `<span>${esc(title)}</span>`); if(extra) h.appendChild(extra); s.appendChild(h); s.appendChild(node); D.appendChild(s); return s; };
