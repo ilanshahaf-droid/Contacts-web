@@ -399,8 +399,15 @@ function closeDetail(){ cur = null; document.body.classList.remove('detail-open'
 function openWA(number, text){
   const ph = intl972(number), q = text ? '&text=' + encodeURIComponent(text) : '';
   const touch = /iPad|iPhone|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  // iPad / phone: the whatsapp:// scheme does nothing there, so use the universal link (opens the app, or WhatsApp Web)
-  if (touch) { const a = document.createElement('a'); a.href = 'https://wa.me/' + ph + (text ? '?text=' + encodeURIComponent(text) : ''); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return; }
+  // iPad / phone: the whatsapp:// scheme does nothing inside the embedded frame, so open the universal link in a new tab (opens the app, or WhatsApp Web)
+  if (touch) {
+    const url = 'https://wa.me/' + ph + (text ? '?text=' + encodeURIComponent(text) : '');
+    toast('פותח וואטסאפ…');
+    let w = null; try { w = (window.top || window).open(url, '_blank'); } catch (_) {}
+    if (!w) { try { w = window.open(url, '_blank'); } catch (_) {} }
+    if (!w) { try { (window.top || window).location.href = url; } catch (_) { location.href = url; } }
+    return;
+  }
   // the WhatsApp app installed on the computer
   location.href = 'whatsapp://send?phone=' + ph + q;
 }
