@@ -397,8 +397,12 @@ function openNumber(number){ const c = byNorm.get(norm(number)); if(c) return op
 function closeDetail(){ cur = null; document.body.classList.remove('detail-open'); render(); }
 
 function openWA(number, text){
+  const ph = intl972(number), q = text ? '&text=' + encodeURIComponent(text) : '';
+  const touch = /iPad|iPhone|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // iPad / phone: the whatsapp:// scheme does nothing there, so use the universal link (opens the app, or WhatsApp Web)
+  if (touch) { const a = document.createElement('a'); a.href = 'https://wa.me/' + ph + (text ? '?text=' + encodeURIComponent(text) : ''); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return; }
   // the WhatsApp app installed on the computer
-  location.href = 'whatsapp://send?phone=' + intl972(number) + (text ? '&text=' + encodeURIComponent(text) : '');
+  location.href = 'whatsapp://send?phone=' + ph + q;
 }
 function mailTo(addr, subject){ window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(addr) + (subject ? '&su=' + encodeURIComponent(subject) : ''), '_blank'); }
 function showMenu(anchor, items){
