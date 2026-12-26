@@ -2,6 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- only my Supabase project and Google may be reached from this page: stolen data has nowhere to go -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://pznpibrlcbjpcoxagxns.supabase.co https://www.googleapis.com https://gmail.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src 'self' https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>אנשי הקשר שלי</title>
 <meta name="theme-color" content="#4f46e5">
@@ -108,7 +110,7 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
 
 <div id="setup" class="center card hide">
   <h2>אנשי הקשר שלי — ווב</h2>
-  <p class="mt" style="white-space:normal">אותו פרויקט Supabase של "סדר יום" (my budget). אם כבר התחברת בגרסת הווב של סדר יום — זה מתמלא לבד.</p>
+  <p class="mt" style="white-space:normal">אותו פרויקט Supabase של "סדר יום" (my budget). אם כבר הגדרת את גרסת הווב של סדר יום — זה מתמלא לבד.</p>
   <input class="f ltr" id="cfgUrl" placeholder="Project URL (https://xxxx.supabase.co)">
   <input class="f ltr" id="cfgKey" placeholder="anon public key">
   <button class="btn pri" onclick="saveCfg()">המשך</button>
@@ -116,7 +118,7 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
 
 <div id="login" class="center card hide">
   <h2>אנשי הקשר שלי</h2>
-  <p class="mt">התחברות עם אותו חשבון Google של "סדר יום"</p>
+  <p class="mt" style="white-space:normal">התחברות עם אותו חשבון Google של "סדר יום". מטעמי אבטחה ההתחברות נשמרת רק כל עוד הלשונית פתוחה.</p>
   <button class="btn pri" onclick="googleLogin()">התחבר עם Google</button>
   <p><a href="#" onclick="resetCfg();return false" class="mt">שינוי פרטי החיבור</a></p>
 </div>
@@ -149,7 +151,11 @@ input.f{width:100%;border:1px solid var(--line);background:var(--bg);color:var(-
 const LS = localStorage;
 const $ = id => document.getElementById(id);
 let cfg = JSON.parse(LS.getItem('cfg') || '{}');
-let sess = JSON.parse(LS.getItem('sess') || 'null');
+// this site's own sign-in, kept only while the tab is open (sessionStorage), never in the storage that all
+// the sites on this address share — and separate from סדר יום's, so signing out of one never signs out the other
+const SS = sessionStorage;
+let sess = JSON.parse(SS.getItem('ct_sess') || 'null');
+try{ SS.removeItem('gtok_ct'); }catch(e){}        // the old Google token copy (now kept per tab too)
 let contacts = [], calls = [], meta = {}, tasks = [], byNorm = new Map(), byLookup = new Map(), firstCount = new Map();
 let tab = LS.getItem('ct_tab') || 'all', tagFilter = null, recentFilter = 'all', cur = null;   // cur = {lookup} or {number}
 const SITE_REMINDERS = 'https://ilanshahaf-droid.github.io/Reminders-web/';
@@ -212,26 +218,37 @@ function bdayNext(s){
 // ------------------------------------------------------------------ Supabase (same sign-in as סדר יום web)
 function view(name){ for(const v of ['setup','login','app']) $(v).classList.toggle('hide', v !== name); }
 function saveCfg(){ const u = $('cfgUrl').value.trim().replace(/\/+$/,''), k = $('cfgKey').value.trim(); if(!u || !k) return; cfg = {url:u, key:k}; LS.setItem('cfg', JSON.stringify(cfg)); start(); }
-function resetCfg(){ LS.removeItem('cfg'); LS.removeItem('sess'); cfg = {}; sess = null; start(); }
+function resetCfg(){ LS.removeItem('cfg'); SS.removeItem('ct_sess'); cfg = {}; sess = null; start(); }
 async function tokenCall(grant, body){
   const r = await fetch(cfg.url + '/auth/v1/token?grant_type=' + grant, {method:'POST', headers:{apikey:cfg.key,'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  if(!r.ok) return null; sess = await r.json(); LS.setItem('sess', JSON.stringify(sess)); return sess;
+  if(!r.ok) return null; sess = await r.json(); SS.setItem('ct_sess', JSON.stringify(sess)); return sess;
 }
-function googleLogin(){ location.href = cfg.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); }
+// sign-in opens in a small window (Google can't be shown inside the סדר יום page); it hands the session back here
+function googleLogin(){
+  const url = cfg.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+  const w = window.open(url, 'ctlogin', 'width=520,height=680');      // the window's name tells it, after Google, that it is the sign-in window
+  if(!w) location.href = url;
+}
+window.addEventListener('message', e => {
+  if(e.origin !== location.origin || !e.data || e.data.type !== 'ct_sess' || !e.data.sess) return;
+  sess = e.data.sess; SS.setItem('ct_sess', JSON.stringify(sess)); start();
+});
 (function(){
   if(!location.hash.includes('access_token=')) return;
   const q = new URLSearchParams(location.hash.slice(1));
-  if(q.get('access_token') && q.get('refresh_token')){ sess = {access_token:q.get('access_token'), refresh_token:q.get('refresh_token')}; LS.setItem('sess', JSON.stringify(sess)); }
-  history.replaceState(null, '', location.pathname + location.search);
+  if(q.get('access_token') && q.get('refresh_token')){
+    sess = {access_token:q.get('access_token'), refresh_token:q.get('refresh_token')}; SS.setItem('ct_sess', JSON.stringify(sess));
+    // the sign-in window: give the session to the page that opened it, then close
+    if(window.opener && window.name === 'ctlogin'){ try{ window.opener.postMessage({type:'ct_sess', sess}, location.origin); window.close(); }catch(e){} }
+  }
+  history.replaceState(null, '', location.pathname);
 })();
 async function api(path, opt = {}, retry = true){
-  // the session may have been refreshed by the סדר יום page (same browser storage)
-  const stored = JSON.parse(LS.getItem('sess') || 'null'); if(stored) sess = stored;
   const headers = Object.assign({apikey:cfg.key, Authorization:'Bearer ' + (sess ? sess.access_token : ''), 'Content-Type':'application/json'}, opt.headers || {});
   const r = await fetch(cfg.url + path, {method:opt.method || 'GET', headers, body:opt.body});
   if(r.status === 401 && retry && sess && sess.refresh_token){
     if(await tokenCall('refresh_token', {refresh_token:sess.refresh_token})) return api(path, opt, false);
-    sess = null; LS.removeItem('sess');
+    sess = null; SS.removeItem('ct_sess');
   }
   return r;
 }
@@ -464,7 +481,7 @@ function editContact(c){
   document.body.appendChild(m); card.querySelector('#eName').focus();
 }
 async function deleteContact(c){
-  if(!confirm(`למחוק את "${c.name}" מאנשי הקשר בטלפון?\nהמחיקה תתבצע בסנכרון הבא של הטלפון, ואי אפשר לבטל אותה מכאן.`)) return;
+  if(!confirm(`למחוק את "${c.name}"?\nבסנכרון הבא הטלפון ישאל אותך בהתראה אם למחוק — ורק אם תאשר שם הוא יימחק.`)) return;
   try{
     await act('delete', {lookup: c.lookup});
     await api('/rest/v1/ct_contacts?lookup=eq.' + encodeURIComponent(c.lookup), {method:'DELETE', headers:{Prefer:'return=minimal'}});
@@ -586,7 +603,7 @@ function editCallNote(k){
 
 // ------------------------------------------------------------------ Google (Gmail + Calendar), shared client id with סדר יום web
 let gTok = null, gExp = 0, gTC = null, calCache = null;
-try{ const t = JSON.parse(LS.getItem('gtok_ct') || 'null'); if(t && t.exp > Date.now() + 60000){ gTok = t.t; gExp = t.exp; } }catch(e){}
+try{ const t = JSON.parse(SS.getItem('gtok_ct') || 'null'); if(t && t.exp > Date.now() + 60000){ gTok = t.t; gExp = t.exp; } }catch(e){}
 const G_SCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly';
 function gOn(){ return gTok && gExp > Date.now(); }
 function gLoadLib(){ return new Promise(res => { if(window.google && google.accounts) return res(); const x = document.createElement('script'); x.src = 'https://accounts.google.com/gsi/client'; x.onload = res; document.head.appendChild(x); }); }
@@ -597,13 +614,13 @@ async function gClient(){
   gTC = google.accounts.oauth2.initTokenClient({client_id:cid, scope:G_SCOPES, callback: r => {
     if(r.error){ if(!gTC._silent) toast('חיבור Google נכשל: ' + r.error); return; }
     gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000 - 60000;
-    LS.setItem('gtok_ct', JSON.stringify({t:gTok, exp:gExp})); LS.setItem('gconn_ct', '1'); calCache = null; render();
+    SS.setItem('gtok_ct', JSON.stringify({t:gTok, exp:gExp})); LS.setItem('gconn_ct', '1'); calCache = null; render();
   }, error_callback: () => {}});
   return gTC;
 }
 async function gConnect(){ const tc = await gClient(); if(!tc){ openSettings(); toast('צריך Client ID של Google'); return; } tc._silent = false; tc.requestAccessToken(); }
 async function gInitSilent(){ if(gOn() || !LS.getItem('gconn_ct')) return; const tc = await gClient(); if(tc){ tc._silent = true; tc.requestAccessToken({prompt:''}); } }
-async function gGet(url){ const r = await fetch(url, {headers:{Authorization:'Bearer ' + gTok}}); if(r.status === 401){ gTok = null; LS.removeItem('gtok_ct'); throw new Error('google'); } if(!r.ok){ let msg = ''; try{ const j = await r.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; }catch(e){} const er = new Error('g' + r.status); er.detail = msg; throw er; } return r.json(); }
+async function gGet(url){ const r = await fetch(url, {headers:{Authorization:'Bearer ' + gTok}}); if(r.status === 401){ gTok = null; SS.removeItem('gtok_ct'); throw new Error('google'); } if(!r.ok){ let msg = ''; try{ const j = await r.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; }catch(e){} const er = new Error('g' + r.status); er.detail = msg; throw er; } return r.json(); }
 
 /* explain why Gmail failed, with the one step that fixes it */
 function gmailFix(box, err){
@@ -693,7 +710,7 @@ function openSettings(){
   card.querySelector('#tplAdd').onclick = () => { tpl.push(''); draw(); };
   card.querySelector('#tplSave').onclick = () => { const l = tpl.map(x => x.trim()).filter(Boolean); meta.templates = l; act('templates', {list:l}); patch('ct_meta','key=eq.templates',{value:l}); toast('נשמר — יגיע לטלפון בסנכרון הבא'); };
   card.querySelector('#gcBtn').onclick = () => { const v = card.querySelector('#gcidIn').value.trim(); if(v){ LS.setItem('gcid', v); gTC = null; } m.remove(); gConnect(); };
-  card.querySelector('#gdBtn').onclick = () => { gTok = null; LS.removeItem('gtok_ct'); LS.removeItem('gconn_ct'); m.remove(); render(); };
+  card.querySelector('#gdBtn').onclick = () => { gTok = null; SS.removeItem('gtok_ct'); LS.removeItem('gconn_ct'); m.remove(); render(); };
   card.querySelector('#closeS').onclick = () => m.remove();
   m.onclick = e => { if(e.target === m) m.remove(); };
 }
